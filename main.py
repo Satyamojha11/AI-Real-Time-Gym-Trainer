@@ -10,14 +10,14 @@ from services.persistence.exercise_repository import init_db
 from streamlit_webrtc import webrtc_streamer, WebRtcMode
 from services.vision.exercise_video_processor import VideoProcessorClass
 from services.tracking.metrics import sync_metrics_update
-from services.persistence.exercise_repository import get_users_exercises
+from services.persistence.exercise_repository import get_users_exercises, add_exercise
 from groq import Groq
 from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
 
   
-def main():
+def main(): 
     st.set_page_config(
         page_icon="🏋️‍♀️",
         page_title="AI Real-time GYM Coach",
@@ -213,9 +213,12 @@ def main():
             },
             async_processing=True
         )
+        @st.fragment(run_every="1s")
+        def update_workout_data():
+            sync_metrics_update(context)
 
-        sync_metrics_update(context)
-      
+        update_workout_data()
+
         inject_webrtc_styles()
 
     st.divider()
