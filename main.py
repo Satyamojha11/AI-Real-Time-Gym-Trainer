@@ -1,3 +1,4 @@
+
 import streamlit as st
 import os
 import time
@@ -16,8 +17,14 @@ from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
 
-  
-def main(): 
+
+# Workout data update fragment - must remain outside main()
+@st.fragment(run_every="1s")
+def update_workout_data(context):
+    sync_metrics_update(context)
+
+
+def main():
     st.set_page_config(
         page_icon="🏋️‍♀️",
         page_title="AI Real-time GYM Coach",
@@ -31,7 +38,7 @@ def main():
     init_db()
 
     if not render_login_wall():
-        return 
+        return
 
     initial_session_defaults()
 
@@ -41,16 +48,16 @@ def main():
 
             if not api_key and hasattr(st, "secrets") and "GROQ_API_KEY" in st.secrets:
                 api_key = st.secrets["GROQ_API_KEY"]
-            
+
             groq_client = Groq(api_key=api_key)
             llm_coach = LLMCoach(groq_client)
             tts = TextToSpeech()
             st.session_state.voice_pipeline = VoicePipeline(llm_coach, tts)
-        except Exception as e:
+        except Exception:
             st.session_state.voice_pipeline = None
 
     workout_started = st.session_state.get("workout_started", False)
-    
+
     with st.sidebar:
         st.title("🏋️‍♂️ Apna AI Coach")
 
@@ -58,19 +65,38 @@ def main():
             st.caption(f"👤 Login as {st.session_state.username}")
 
         st.divider()
-
         st.subheader("Workout Plan")
 
         if not workout_started:
-            plan_exercise = st.selectbox("Exercise", options=EXERCISE_OPTIONS, key="plan_exercise")
+            plan_exercise = st.selectbox(
+                "Exercise",
+                options=EXERCISE_OPTIONS,
+                key="plan_exercise"
+            )
 
-            plan_sets = st.number_input("Sets", min_value=0, max_value=50, key="plan_sets", step=1)
+            plan_sets = st.number_input(
+                "Sets",
+                min_value=0,
+                max_value=50,
+                key="plan_sets",
+                step=1
+            )
 
-            plan_reps = st.number_input("Reps per Set", min_value=0, max_value=50, key="plan_reps", step=1)
+            plan_reps = st.number_input(
+                "Reps per Set",
+                min_value=0,
+                max_value=50,
+                key="plan_reps",
+                step=1
+            )
 
             st.markdown("")
 
-            start_session_button = st.button("Start Workout", width="stretch", key="start_session_button")
+            start_session_button = st.button(
+                "Start Workout",
+                width="stretch",
+                key="start_session_button"
+            )
 
             if start_session_button:
                 st.session_state.exercise_type = plan_exercise
@@ -87,13 +113,14 @@ def main():
                         exercise=plan_exercise,
                         metrics={}
                     )
-                    
+
                     if result:
                         st.session_state.audio_to_play, st.session_state.coach_feedback = result
 
                 st.session_state.last_notified_sets_completed = 0
                 st.session_state.last_notified_workout_complete = False
                 st.rerun()
+
         else:
             exercise = st.session_state.get("exercise_type")
             sets = st.session_state.get("target_sets")
@@ -101,17 +128,22 @@ def main():
 
             st.info(f"**{exercise}** -- {sets} Sets / {reps} Reps")
 
-            end_session_button = st.button("End Workout", key="end_session_button", width="stretch")
+            end_session_button = st.button(
+                "End Workout",
+                key="end_session_button",
+                width="stretch"
+            )
 
             if end_session_button:
                 st.session_state.workout_started = False
-                
+
                 if st.session_state.voice_pipeline:
                     result = st.session_state.voice_pipeline.process_event(
                         event="workout_completed",
                         exercise=exercise,
                         metrics={}
                     )
+
                     if result:
                         st.session_state.audio_to_play, st.session_state.coach_feedback = result
 
@@ -167,7 +199,7 @@ def main():
 
     st.title("AI Real-time GYM Coach")
     st.markdown("#### Real-time pose detection with proactive AI voice coaching")
- 
+
     if st.session_state.get("audio_to_play"):
         autoplay_audio(st.session_state.audio_to_play)
 
@@ -196,28 +228,26 @@ def main():
             """,
             unsafe_allow_html=True,
         )
+
     else:
         context = webrtc_streamer(
             key="exercise-analysis",
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=VideoProcessorClass,
             rtc_configuration={
-    "iceServers": [
-        {"urls": ["stun:stun.l.google.com:19302"]},
-        {"urls": ["stun:stun.cloudflare.com:3478"]}
-    ]
-},
+                "iceServers": [
+                    {"urls": ["stun:stun.l.google.com:19302"]},
+                    {"urls": ["stun:stun.cloudflare.com:3478"]}
+                ]
+            },
             media_stream_constraints={
                 "video": True,
                 "audio": False
             },
             async_processing=True
         )
-        @st.fragment(run_every="1s")
-        def update_workout_data():
-            sync_metrics_update(context)
 
-        update_workout_data()
+        update_workout_data(context)
 
         inject_webrtc_styles()
 
@@ -232,11 +262,11 @@ def main():
 
         arr = [
             {
-                "Exercise": row['exercise_name'],
-                "Reps": row['reps'],
-                "Sets": row['sets'],
-                "Time (sec)": row['time'],
-                "Date": row['created_at']
+                "Exercise": row["exercise_name"],
+                "Reps": row["reps"],
+                "Sets": row["sets"],
+                "Time (sec)": row["time"],
+                "Date": row["created_at"]
             }
             for row in history_rows
         ]
@@ -245,17 +275,19 @@ def main():
 
         if not df.empty:
             df["Date"] = pd.to_datetime(df["Date"]).dt.date
+
             agg_df = df.groupby(["Exercise", "Date"]).agg({
-                "Reps": 'sum',
+                "Reps": "sum",
                 "Sets": "sum",
                 "Time (sec)": "sum"
             }).reset_index()
+
             agg_df.index += 1
             st.table(agg_df, border="horizontal")
+
         else:
             st.info("No workout history found.")
 
 
 if __name__ == "__main__":
     main()
-    
