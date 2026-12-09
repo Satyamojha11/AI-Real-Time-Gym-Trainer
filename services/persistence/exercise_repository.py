@@ -112,4 +112,25 @@ def get_users_exercises(user_id):
     return conn.execute("""
         SELECT * FROM exercises 
         WHERE user_id = ?
-    """, (user_id,)).fetchall()  
+    """, (user_id,)).fetchall() 
+    
+def get_all_users_exercises():
+    """Get workout history for all registered users."""
+    conn = _get_connection()
+
+    return conn.execute(
+        """
+        SELECT
+            users.username,
+            exercises.exercise_name,
+            exercises.reps,
+            exercises.sets,
+            exercises.time,
+            exercises.created_at
+        FROM exercises
+        INNER JOIN users
+            ON users.id = exercises.user_id
+        ORDER BY exercises.created_at DESC
+        """
+    ).fetchall()
+
